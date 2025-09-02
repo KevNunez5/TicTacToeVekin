@@ -1,6 +1,10 @@
+
 import random
+import requests
+import google.generativeai as genai
+import os
 
-
+api_key = "AIzaSyBFcxw_8jQMQcQWk_D1N38Y44LgJR4WXC0"
 board = ["-", "-", "-",
         "-", "-", "-",
         "-", "-", "-"]
@@ -97,14 +101,66 @@ def switchPlayer():
         currentPlayer = "X"
 
 
+
+# Call API
+def get_gemini_move(board):
+    # Set your Gemini API key (store it in an environment variable for safety)
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        print("[ERROR] No Gemini API key found. Set GEMINI_API_KEY environment variable.")
+        return None
+    genai.configure(api_key=api_key)
+    model = genai.GenerativeModel("gemini-pro")
+    board_str = '\n'.join([
+        f'{board[0]}|{board[1]}|{board[2]}',
+        f'{board[3]}|{board[4]}|{board[5]}',
+        f'{board[6]}|{board[7]}|{board[8]}'
+    ])
+    prompt = (
+        "Eres un jugador experto de Tic-Tac-Toe. "
+        "El tablero actual es:\n" + board_str +
+        "\nJuegas como 'O'. Indica el número (1-9) de la casilla donde pondrías tu ficha para ganar o evitar perder. "
+        "Responde solo con el número."
+    )
+    print("\n[INFO] Solicitando jugada a Gemini (Google AI)...")
+    print("[INFO] Prompt enviado a Gemini:")
+    print(prompt)
+    for attempt in range(3):
+        if attempt > 0:
+            prompt += f"\nNota: El número que elegiste antes ya está ocupado. Por favor elige una casilla vacía."
+        try:
+            response = model.generate_content(prompt)
+            text = response.text.strip()
+            print(f"[INFO] Respuesta cruda de Gemini: '{text}'")
+            for c in text:
+                if c.isdigit() and 1 <= int(c) <= 9:
+                    idx = int(c) - 1
+                    print(f"[INFO] Gemini eligió la casilla: {c}")
+                    if board[idx] == "-":
+                        return idx
+                    else:
+                        print(f"[WARN] Gemini eligió una casilla ocupada: {c}. Se le pedirá que elija otra.")
+                        break
+            else:
+                print("[WARN] No se encontró un número válido en la respuesta de Gemini. Se intentará de nuevo.")
+        except Exception as e:
+            print(f"[ERROR] Error contactando la API de Gemini: {e}")
+            break
+    print("[ERROR] Gemini no pudo elegir una casilla válida tras varios intentos. Se usará un movimiento aleatorio.")
+    empty = [i for i, v in enumerate(board) if v == "-"]
+    return random.choice(empty) if empty else None
+
 def computer(board):
-    while currentPlayer == "O":
-        position = random.randint(0, 8)
-        if board[position] == "-":
+    global currentPlayer
+    if currentPlayer == "O":
+        position = get_gemini_move(board)
+        if position is not None and board[position] == "-":
             board[position] = "O"
             switchPlayer()
 
 
+
+print("\n¡Bienvenido a Tic-Tac-Toe contra Gemma3! El modelo Gemma3 de Ollama está corriendo y jugará como 'O'.\n")
 while gameRunning:
     printBoard(board)
     playerInput(board)

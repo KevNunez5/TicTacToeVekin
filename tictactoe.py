@@ -79,7 +79,7 @@ while game.gameRunning:
         game.printBoard()
         print("It is a tie!")
         break
-    game.switchPlayer()
+    if game.switchPlayer():
         print(f"The winner is {winner}!")
 
         gameRunning = False
